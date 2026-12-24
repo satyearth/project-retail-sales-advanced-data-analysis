@@ -1,0 +1,118 @@
+{
+  "before": {
+    "row_count": 180519,
+    "column_count": 53,
+    "exact_duplicate_rows": 0,
+    "total_missing_cells": 336209,
+    "columns_with_missing": 4
+  },
+  "redundant_column_checks": {
+    "Order Customer Id == Customer Id": true,
+    "Order Item Cardprod Id == Product Card Id": true,
+    "Product Category Id == Category Id": true,
+    "Benefit per order == Order Profit Per Order": true,
+    "Sales per customer == Order Item Total": true,
+    "Order Item Product Price == Product Price": true
+  },
+  "modifications": {
+    "exact_duplicates_removed": 0,
+    "dropped_columns": [
+      "Benefit per order",
+      "Customer Email",
+      "Customer Password",
+      "Order Customer Id",
+      "Order Item Cardprod Id",
+      "Order Item Product Price",
+      "Product Category Id",
+      "Product Description",
+      "Product Status",
+      "Sales per customer"
+    ],
+    "whitespace_cells_trimmed": 25526,
+    "invalid_order_dates": 0,
+    "invalid_ship_dates": 0,
+    "duplicate_order_item_ids_removed": 0,
+    "customer_column_shift_rows_repaired": 3,
+    "order_zipcode_missing_count": 155679,
+    "missing_customer_last_name_filled": 8
+  },
+  "business_rules": {
+    "primary_key_unique": true,
+    "invalid_ship_sequence_rows": 0,
+    "invalid_quantity_rows": 0,
+    "nonpositive_net_sales_rows": 0,
+    "canceled_or_fraud_rows": 7754,
+    "net_sales_vs_gross_minus_discount_gt_0_02": 0,
+    "discount_vs_reported_rate_gt_0_05": 10026,
+    "negative_profit_rows": 33784,
+    "duplicate_category_names_across_ids": [
+      "Electronics"
+    ]
+  },
+  "outliers": {
+    "gross_sales": {
+      "q1": 119.98,
+      "q3": 299.95,
+      "iqr": 179.97,
+      "lower_fence": -149.975,
+      "upper_fence": 569.905,
+      "iqr_outlier_count": 488,
+      "zscore_outlier_count": 467,
+      "iqr_outlier_pct": 0.27
+    },
+    "net_sales": {
+      "q1": 104.38,
+      "q3": 247.4,
+      "iqr": 143.02,
+      "lower_fence": -110.15,
+      "upper_fence": 461.93,
+      "iqr_outlier_count": 1943,
+      "zscore_outlier_count": 477,
+      "iqr_outlier_pct": 1.08
+    },
+    "discount_amount": {
+      "q1": 5.4,
+      "q3": 29.99,
+      "iqr": 24.59,
+      "lower_fence": -31.485,
+      "upper_fence": 66.875,
+      "iqr_outlier_count": 7537,
+      "zscore_outlier_count": 2106,
+      "iqr_outlier_pct": 4.18
+    },
+    "profit": {
+      "q1": 7.0,
+      "q3": 64.8,
+      "iqr": 57.8,
+      "lower_fence": -79.7,
+      "upper_fence": 151.5,
+      "iqr_outlier_count": 18942,
+      "zscore_outlier_count": 3608,
+      "iqr_outlier_pct": 10.49
+    },
+    "shipping_days_actual": {
+      "q1": 2.0,
+      "q3": 5.0,
+      "iqr": 3.0,
+      "lower_fence": -2.5,
+      "upper_fence": 9.5,
+      "iqr_outlier_count": 0,
+      "zscore_outlier_count": 0,
+      "iqr_outlier_pct": 0.0
+    }
+  },
+  "after": {
+    "row_count": 180519,
+    "column_count": 62,
+    "exact_duplicate_rows": 0,
+    "total_missing_cells": 155679,
+    "columns_with_missing": 1,
+    "rows_retained_pct": 100.0,
+    "distinct_orders": 65752,
+    "distinct_customers": 20652,
+    "distinct_products": 118,
+    "remaining_missing_by_column": {
+      "order_zipcode": 155679
+    }
+  }
+}

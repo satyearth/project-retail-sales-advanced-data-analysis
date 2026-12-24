@@ -1,0 +1,43 @@
+# Python environments and bytecode
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Jupyter
+.ipynb_checkpoints/
+*/.ipynb_checkpoints/
+
+# Environment variables and secrets
+.env
+.env.local
+*.pem
+*.key
+*.secret
+
+# OS and Office temp files
+.DS_Store
+Thumbs.db
+desktop.ini
+~$*.xlsx
+~$*.xls
+~$*.docx
+*.tmp
+*.bak
+*.log
+
+# Large uncompressed raw & intermediate data files (use scripts/download_data.py
+# or the committed compressed archive data/raw/DataCoSupplyChainDataset.csv.gz)
+data/raw/DataCoSupplyChainDataset.csv
+data/processed/*.csv
+data/processed/*.parquet
+
+# Local SQLite verification database (regenerable via scripts/etl.py)
+data/processed/*.db
+data/processed/*.sqlite
