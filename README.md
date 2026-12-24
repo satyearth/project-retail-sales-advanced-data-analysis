@@ -72,10 +72,10 @@ Interactive Plotly HTML charts are saved under [`visuals/`](visuals/) (`interact
 
 Three reconciled layers documented in [`docs/DATA_MODEL.md`](docs/DATA_MODEL.md):
 - **Staging:** `stg_retail_sales` (`180,519` rows)
-- **3NF Operational:** `departments` (11), `categories` (51 — preserving both `Electronics` IDs 13 & 37), `products` (118), `customers` (20,652), `locations` (3,800), `orders` (65,752), `order_items` (180,519)
-- **Analytical Star Schema:** `dim_date` (1,133), `dim_customer` (20,652), `dim_product` (118), `dim_location` (3,800), `dim_shipping` (64), `fact_sales` (180,519; grain = 1 row per `order_item_id`), plus `vw_valid_sales` and `vw_order_summary`.
+- **3NF Operational:** `departments` (11), `categories` (51 — preserving both `Electronics` IDs 13 & 37), `products` (118), `customers` (20,652 — pseudonymized via `customer_code`), `locations` (3,800), `orders` (65,752), `order_items` (180,519)
+- **Analytical Star Schema:** `dim_date` (1,133; uses `year_month_label` to avoid MySQL 8.0 reserved word `YEAR_MONTH`), `dim_customer` (20,652), `dim_product` (118), `dim_location` (3,800), `dim_shipping` (64), `fact_sales` (180,519; grain = 1 row per `order_item_id`), plus `vw_valid_sales` and `vw_order_summary`.
 
-All **72 MySQL 8.0+ analytical queries** (`Q01`–`Q72`) are cataloged in [`sql/analytics.sql`](sql/analytics.sql) and [`docs/SQL_GUIDE.md`](docs/SQL_GUIDE.md).
+All **72 MySQL 8.0+ analytical queries** (`Q01`–`Q72`) are cataloged in [`sql/analytics.sql`](sql/analytics.sql) and [`docs/SQL_GUIDE.md`](docs/SQL_GUIDE.md) — **72/72 executed and passed on real MySQL 8.0.44 (`ONLY_FULL_GROUP_BY`, `STRICT_TRANS_TABLES`) in 35.81s**.
 
 ## Excel Dashboard & DAX Documentation
 
@@ -131,6 +131,5 @@ project-retail-sales-advanced-data-analysis/
 
 ## Verification Status & Limitations
 
-- **Verified:** Dataset integrity (SHA-256), cleaning/transformation (180,519 rows retained), 7/7 executed notebooks, 72 SQL queries (static validation), SQLite 3NF + Star Schema ETL (0 FK violations, full KPI reconciliation), 19 visualizations, Excel workbook (833 formulas, 0 errors via Excel COM), and pytest unit + integration suites.
-- **Unverified external integration:** Live **MySQL 8.0+ server execution** was not run because no MySQL service is installed in this environment. Exact MySQL setup commands are documented in [`docs/DATA_MODEL.md`](docs/DATA_MODEL.md) and [`docs/VERIFICATION.md`](docs/VERIFICATION.md).
-- **Analytical limitations:** Missing unit-cost (COGS) fields limit profit-driver modeling; Oct 2017 introduces a basket regime shift limiting 2018 forecasting; DAX formulas are reference definitions not executed in Power BI Desktop.
+- **Verified:** Dataset integrity (SHA-256), cleaning/transformation (180,519 rows retained, 0 names/streets retained in processed/SQL layers), 7/7 executed notebooks (`49/49` code cells, 0 errors), **MySQL 8.0.44 live execution (ETL + `validation.sql` + reload idempotency + 72/72 queries passed in 35.81s)**, SQLite mirror (0 FK violations), 19 visually reviewed visualizations, Excel workbook (833 formulas, 0 errors via Excel 16.0 COM), 52 DAX measures (schema-verified reference definitions), Bandit security scan (0 High / 0 Medium), `pip check`, link check, and pytest unit + integration suites (`13/13` passed).
+- **Analytical limitations:** Missing unit-cost (COGS) fields limit profit-driver modeling; Oct 2017 introduces a basket regime shift limiting 2018 forecasting; DAX formulas are reference definitions not executed in Power BI Desktop. See [`docs/VERIFICATION.md`](docs/VERIFICATION.md) for the complete four-engine reconciliation and privacy audit.

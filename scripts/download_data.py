@@ -6,6 +6,7 @@ import argparse
 import gzip
 import hashlib
 import shutil
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -25,9 +26,12 @@ def sha256_file(path: Path, chunk_size: int = 1024 * 1024) -> str:
 
 
 def _download_file(url: str, destination: Path) -> None:
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme != "https" or not parsed.netloc:
+        raise ValueError(f"Only HTTPS download URLs are permitted, got: {url!r}")
     destination.parent.mkdir(parents=True, exist_ok=True)
     request = urllib.request.Request(url, headers={"User-Agent": "retail-sales-analytics/1.0"})
-    with urllib.request.urlopen(request, timeout=180) as response, destination.open("wb") as out:
+    with urllib.request.urlopen(request, timeout=180) as response, destination.open("wb") as out:  # nosec B310
         shutil.copyfileobj(response, out)
 
 

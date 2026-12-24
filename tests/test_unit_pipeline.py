@@ -164,9 +164,12 @@ def test_cleaning_repairs_shift_trims_ws_and_handles_boundaries() -> None:
 
     # Whitespace trimmed and country normalized
     row1 = cleaned[cleaned["order_item_id"] == 1].iloc[0]
-    assert row1["customer_first_name"] == "Alice"
+    assert row1["customer_code"] == "CUST-00010"
     assert row1["order_city"] == "Los Angeles"
     assert row1["customer_country"] == "United States"
+    # Synthetic PII-like fields minimized away
+    for dropped_col in ("customer_first_name", "customer_last_name", "customer_street"):
+        assert dropped_col not in cleaned.columns
 
     # Column-shift defect repaired cleanly
     row3 = cleaned[cleaned["order_item_id"] == 3].iloc[0]
@@ -174,7 +177,7 @@ def test_cleaning_repairs_shift_trims_ws_and_handles_boundaries() -> None:
     assert row3["customer_state"] == "CA"
     assert row3["customer_zipcode"] == "91732"
     assert row3["customer_city"] == "Unknown"
-    assert row3["customer_last_name"] == "Unknown"
+    assert audit["modifications"]["raw_missing_customer_last_name_count"] == 1
     assert pd.isna(row3["order_zipcode"])
     assert bool(row3["is_invalid_ship_sequence"]) is True
     assert bool(row3["is_nonpositive_net_sales"]) is True

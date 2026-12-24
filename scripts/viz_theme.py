@@ -72,15 +72,16 @@ def apply_chart_theme() -> None:
 
 
 def format_currency_axis(ax: plt.Axes, axis: str = "y", symbol: str = "$") -> None:
-    """Format numeric ticks cleanly in K / M currency units."""
+    """Format numeric ticks cleanly in exact / K / M currency units without collisions."""
     def _fmt(val: float, _pos: int) -> str:
         abs_val = abs(val)
         sign = "-" if val < 0 else ""
         if abs_val >= 1_000_000:
-            return f"{sign}{symbol}{abs_val / 1_000_000:.1f}M"
-        if abs_val >= 1_000:
+            scaled = f"{abs_val / 1_000_000:.1f}".rstrip("0").rstrip(".")
+            return f"{sign}{symbol}{scaled}M"
+        if abs_val >= 10_000:
             return f"{sign}{symbol}{abs_val / 1_000:.0f}K"
-        return f"{sign}{symbol}{abs_val:.0f}"
+        return f"{sign}{symbol}{abs_val:,.0f}"
 
     formatter = mpl.ticker.FuncFormatter(_fmt)
     if axis == "y":

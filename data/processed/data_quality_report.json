@@ -19,7 +19,10 @@
     "dropped_columns": [
       "Benefit per order",
       "Customer Email",
+      "Customer Fname",
+      "Customer Lname",
       "Customer Password",
+      "Customer Street",
       "Order Customer Id",
       "Order Item Cardprod Id",
       "Order Item Product Price",
@@ -28,13 +31,20 @@
       "Product Status",
       "Sales per customer"
     ],
-    "whitespace_cells_trimmed": 25526,
+    "whitespace_cells_trimmed": 22490,
     "invalid_order_dates": 0,
     "invalid_ship_dates": 0,
     "duplicate_order_item_ids_removed": 0,
     "customer_column_shift_rows_repaired": 3,
     "order_zipcode_missing_count": 155679,
-    "missing_customer_last_name_filled": 8
+    "pii_like_columns_minimized": [
+      "Customer Email",
+      "Customer Password",
+      "Customer Fname",
+      "Customer Lname",
+      "Customer Street"
+    ],
+    "raw_missing_customer_last_name_count": 8
   },
   "business_rules": {
     "primary_key_unique": true,
@@ -103,7 +113,7 @@
   },
   "after": {
     "row_count": 180519,
-    "column_count": 62,
+    "column_count": 60,
     "exact_duplicate_rows": 0,
     "total_missing_cells": 155679,
     "columns_with_missing": 1,

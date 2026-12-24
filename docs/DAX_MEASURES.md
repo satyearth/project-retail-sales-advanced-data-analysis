@@ -539,17 +539,17 @@ VAR WindowDates =
     DATESINPERIOD( dim_date[full_date], LastDateInContext, -3, MONTH )
 RETURN
     AVERAGEX(
-        VALUES( dim_date[year_month] ),
+        VALUES( dim_date[year_month_label] ),
         CALCULATE( [Total Sales], WindowDates )
     )
 ```
-- **Required Tables/Columns:** `[Total Sales]`, `dim_date[full_date]`, `dim_date[year_month]`.
+- **Required Tables/Columns:** `[Total Sales]`, `dim_date[full_date]`, `dim_date[year_month_label]`.
 - **Filter Context:** Safer alternative using `SUMX / DISTINCTCOUNT` when exact monthly average is desired:
 ```dax
 Rolling 3M Monthly Avg =
 VAR Window3M = DATESINPERIOD( dim_date[full_date], MAX( dim_date[full_date] ), -3, MONTH )
 VAR WindowSales = CALCULATE( [Total Sales], Window3M )
-VAR WindowMonths = CALCULATE( DISTINCTCOUNT( dim_date[year_month] ), Window3M, fact_sales[is_valid_order] = 1 )
+VAR WindowMonths = CALCULATE( DISTINCTCOUNT( dim_date[year_month_label] ), Window3M, fact_sales[is_valid_order] = 1 )
 RETURN
     DIVIDE( WindowSales, WindowMonths )
 ```

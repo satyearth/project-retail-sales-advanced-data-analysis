@@ -115,14 +115,12 @@ GROUP BY p.product_id, p.product_name, p.department_name, p.category_name
 HAVING COUNT(f.order_item_id) = 0
 ORDER BY p.product_id;
 
--- Q13: Audit customers who only placed canceled or suspected-fraud orders (LEFT JOIN).
-SELECT c.customer_id, c.full_name, c.customer_segment,
-       COUNT(f.order_item_id) AS valid_items
+-- Q13: Audit customers who only placed canceled or suspected-fraud orders (LEFT JOIN anti-join).
+SELECT c.customer_id, c.customer_code, c.customer_segment
 FROM dim_customer AS c
 LEFT JOIN fact_sales AS f
     ON c.customer_key = f.customer_key AND f.is_valid_order = 1
-GROUP BY c.customer_id, c.full_name, c.customer_segment
-HAVING COUNT(f.order_item_id) = 0
+WHERE f.order_item_id IS NULL
 ORDER BY c.customer_id;
 
 -- Q14: Classify orders into revenue tiers using CASE expressions.
@@ -331,54 +329,54 @@ ORDER BY market, region_rank;
 
 -- Q28: Monthly revenue, cumulative running total, and 3-month moving average.
 WITH monthly AS (
-    SELECT d.year_month,
+    SELECT d.year_month_label,
            COUNT(DISTINCT f.order_id) AS orders,
            SUM(f.net_sales) AS net_sales
     FROM fact_sales AS f
     INNER JOIN dim_date AS d ON f.order_date_key = d.date_key
     WHERE f.is_valid_order = 1
-    GROUP BY d.year_month
+    GROUP BY d.year_month_label
 )
-SELECT year_month,
+SELECT year_month_label,
        orders,
        ROUND(net_sales, 2) AS monthly_net_sales,
-       ROUND(SUM(net_sales) OVER (ORDER BY year_month ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW), 2) AS running_total_sales,
-       ROUND(AVG(net_sales) OVER (ORDER BY year_month ROWS BETWEEN 2 PRECEDING AND CURRENT ROW), 2) AS ma_3m_sales
+       ROUND(SUM(net_sales) OVER (ORDER BY year_month_label ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW), 2) AS running_total_sales,
+       ROUND(AVG(net_sales) OVER (ORDER BY year_month_label ROWS BETWEEN 2 PRECEDING AND CURRENT ROW), 2) AS ma_3m_sales
 FROM monthly
-ORDER BY year_month;
+ORDER BY year_month_label;
 
 -- Q29: Month-over-Month (MoM) revenue delta and % growth using LAG.
 WITH monthly AS (
-    SELECT d.year_month, SUM(f.net_sales) AS net_sales
+    SELECT d.year_month_label, SUM(f.net_sales) AS net_sales
     FROM fact_sales AS f
     INNER JOIN dim_date AS d ON f.order_date_key = d.date_key
     WHERE f.is_valid_order = 1
-    GROUP BY d.year_month
+    GROUP BY d.year_month_label
 )
-SELECT year_month,
+SELECT year_month_label,
        ROUND(net_sales, 2) AS net_sales,
-       ROUND(LAG(net_sales) OVER (ORDER BY year_month), 2) AS prev_month_sales,
-       ROUND(net_sales - LAG(net_sales) OVER (ORDER BY year_month), 2) AS mom_delta,
-       ROUND((net_sales - LAG(net_sales) OVER (ORDER BY year_month))
-             / NULLIF(LAG(net_sales) OVER (ORDER BY year_month), 0) * 100, 2) AS mom_growth_pct
+       ROUND(LAG(net_sales) OVER (ORDER BY year_month_label), 2) AS prev_month_sales,
+       ROUND(net_sales - LAG(net_sales) OVER (ORDER BY year_month_label), 2) AS mom_delta,
+       ROUND((net_sales - LAG(net_sales) OVER (ORDER BY year_month_label))
+             / NULLIF(LAG(net_sales) OVER (ORDER BY year_month_label), 0) * 100, 2) AS mom_growth_pct
 FROM monthly
-ORDER BY year_month;
+ORDER BY year_month_label;
 
 -- Q30: Forward-looking month comparison using LEAD (identifies inflection drops like Oct 2017).
 WITH monthly AS (
-    SELECT d.year_month, COUNT(DISTINCT f.order_id) AS orders, SUM(f.net_sales) AS net_sales
+    SELECT d.year_month_label, COUNT(DISTINCT f.order_id) AS orders, SUM(f.net_sales) AS net_sales
     FROM fact_sales AS f
     INNER JOIN dim_date AS d ON f.order_date_key = d.date_key
     WHERE f.is_valid_order = 1
-    GROUP BY d.year_month
+    GROUP BY d.year_month_label
 )
-SELECT year_month,
+SELECT year_month_label,
        orders,
        ROUND(net_sales, 2) AS net_sales,
-       ROUND(LEAD(net_sales) OVER (ORDER BY year_month), 2) AS next_month_sales,
-       ROUND((LEAD(net_sales) OVER (ORDER BY year_month) - net_sales) / NULLIF(net_sales, 0) * 100, 2) AS next_month_chg_pct
+       ROUND(LEAD(net_sales) OVER (ORDER BY year_month_label), 2) AS next_month_sales,
+       ROUND((LEAD(net_sales) OVER (ORDER BY year_month_label) - net_sales) / NULLIF(net_sales, 0) * 100, 2) AS next_month_chg_pct
 FROM monthly
-ORDER BY year_month;
+ORDER BY year_month_label;
 
 -- Q31: Quarter-over-Quarter (QoQ) revenue, profit, and AOV trends (full quarters 2015-Q1..2017-Q4).
 WITH qtr AS (
@@ -402,19 +400,19 @@ ORDER BY year_quarter;
 
 -- Q32: Same-month Year-over-Year (YoY) revenue comparison using LAG(..., 12).
 WITH monthly AS (
-    SELECT d.year_month, d.year_num, d.month_num, SUM(f.net_sales) AS net_sales
+    SELECT d.year_month_label, d.year_num, d.month_num, SUM(f.net_sales) AS net_sales
     FROM fact_sales AS f
     INNER JOIN dim_date AS d ON f.order_date_key = d.date_key
     WHERE f.is_valid_order = 1
-    GROUP BY d.year_month, d.year_num, d.month_num
+    GROUP BY d.year_month_label, d.year_num, d.month_num
 )
-SELECT year_month,
+SELECT year_month_label,
        ROUND(net_sales, 2) AS net_sales,
-       ROUND(LAG(net_sales, 12) OVER (ORDER BY year_month), 2) AS prior_year_month_sales,
-       ROUND((net_sales - LAG(net_sales, 12) OVER (ORDER BY year_month))
-             / NULLIF(LAG(net_sales, 12) OVER (ORDER BY year_month), 0) * 100, 2) AS yoy_growth_pct
+       ROUND(LAG(net_sales, 12) OVER (ORDER BY year_month_label), 2) AS prior_year_month_label_sales,
+       ROUND((net_sales - LAG(net_sales, 12) OVER (ORDER BY year_month_label))
+             / NULLIF(LAG(net_sales, 12) OVER (ORDER BY year_month_label), 0) * 100, 2) AS yoy_growth_pct
 FROM monthly
-ORDER BY year_month;
+ORDER BY year_month_label;
 
 -- Q33: Customer inter-order purchase gap (days between consecutive valid orders).
 WITH cust_orders AS (
@@ -493,20 +491,20 @@ ORDER BY department_name, net_sales DESC;
 
 -- Q37: Track monthly shift from multi-item baskets to single-item orders (structural shift check).
 WITH ord_lines AS (
-    SELECT d.year_month, f.order_id, COUNT(*) AS items_in_order, SUM(f.net_sales) AS order_rev
+    SELECT d.year_month_label, f.order_id, COUNT(*) AS items_in_order, SUM(f.net_sales) AS order_rev
     FROM fact_sales AS f
     INNER JOIN dim_date AS d ON f.order_date_key = d.date_key
     WHERE f.is_valid_order = 1
-    GROUP BY d.year_month, f.order_id
+    GROUP BY d.year_month_label, f.order_id
 )
-SELECT year_month,
+SELECT year_month_label,
        COUNT(*) AS valid_orders,
        ROUND(AVG(items_in_order), 2) AS avg_items_per_order,
        ROUND(AVG(order_rev), 2) AS aov,
        ROUND(SUM(CASE WHEN items_in_order = 1 THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 2) AS pct_single_item_orders
 FROM ord_lines
-GROUP BY year_month
-ORDER BY year_month;
+GROUP BY year_month_label
+ORDER BY year_month_label;
 
 -- Q38: Rolling 7-day daily sales smoothing (useful for operational anomaly inspection).
 WITH daily AS (
@@ -525,17 +523,17 @@ LIMIT 30;
 
 -- Q39: Year-to-date (YTD) running revenue reset per calendar year (PARTITION BY year_num).
 WITH monthly AS (
-    SELECT d.year_num, d.month_num, d.year_month, SUM(f.net_sales) AS net_sales
+    SELECT d.year_num, d.month_num, d.year_month_label, SUM(f.net_sales) AS net_sales
     FROM fact_sales AS f
     INNER JOIN dim_date AS d ON f.order_date_key = d.date_key
     WHERE f.is_valid_order = 1
-    GROUP BY d.year_num, d.month_num, d.year_month
+    GROUP BY d.year_num, d.month_num, d.year_month_label
 )
-SELECT year_num, year_month,
+SELECT year_num, year_month_label,
        ROUND(net_sales, 2) AS monthly_sales,
        ROUND(SUM(net_sales) OVER (PARTITION BY year_num ORDER BY month_num), 2) AS ytd_sales
 FROM monthly
-ORDER BY year_month;
+ORDER BY year_month_label;
 
 -- Q40: Conditional aggregation — market-by-year net sales pivot (2015–2017 full years + Jan 2018).
 SELECT l.market,
@@ -552,13 +550,13 @@ ORDER BY sales_2017 DESC;
 
 -- Q41: Identify peak revenue month within each calendar year using RANK().
 WITH ym AS (
-    SELECT d.year_num, d.year_month, SUM(f.net_sales) AS net_sales
+    SELECT d.year_num, d.year_month_label, SUM(f.net_sales) AS net_sales
     FROM fact_sales AS f
     INNER JOIN dim_date AS d ON f.order_date_key = d.date_key
     WHERE f.is_valid_order = 1 AND d.is_full_calendar_year = 1
-    GROUP BY d.year_num, d.year_month
+    GROUP BY d.year_num, d.year_month_label
 )
-SELECT year_num, year_month, ROUND(net_sales, 2) AS net_sales
+SELECT year_num, year_month_label, ROUND(net_sales, 2) AS net_sales
 FROM (
     SELECT *, RANK() OVER (PARTITION BY year_num ORDER BY net_sales DESC) AS rnk
     FROM ym
@@ -677,7 +675,7 @@ GROUP BY customer_segment
 ORDER BY net_sales DESC;
 
 -- Q48: Top 20 customers by lifetime valid net sales.
-SELECT c.customer_id, c.full_name, c.customer_segment, c.customer_country,
+SELECT c.customer_id, c.customer_code, c.customer_segment, c.customer_country,
        COUNT(DISTINCT f.order_id) AS valid_orders,
        ROUND(SUM(f.net_sales), 2) AS lifetime_net_sales,
        ROUND(SUM(f.profit), 2) AS lifetime_profit,
@@ -685,7 +683,7 @@ SELECT c.customer_id, c.full_name, c.customer_segment, c.customer_country,
 FROM fact_sales AS f
 INNER JOIN dim_customer AS c ON f.customer_key = c.customer_key
 WHERE f.is_valid_order = 1
-GROUP BY c.customer_id, c.full_name, c.customer_segment, c.customer_country
+GROUP BY c.customer_id, c.customer_code, c.customer_segment, c.customer_country
 ORDER BY lifetime_net_sales DESC
 LIMIT 20;
 
@@ -890,13 +888,13 @@ ORDER BY total_revenue DESC;
 WITH cust_months AS (
     SELECT DISTINCT f.customer_key,
            d.year_num * 12 + d.month_num AS abs_month,
-           d.year_month
+           d.year_month_label
     FROM fact_sales AS f
     INNER JOIN dim_date AS d ON f.order_date_key = d.date_key
     WHERE f.is_valid_order = 1
 ),
 cohort_def AS (
-    SELECT customer_key, MIN(abs_month) AS cohort_abs_month, MIN(year_month) AS cohort_month
+    SELECT customer_key, MIN(abs_month) AS cohort_abs_month, MIN(year_month_label) AS cohort_month
     FROM cust_months
     GROUP BY customer_key
 ),

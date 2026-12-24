@@ -23,8 +23,8 @@ STAGING_COLUMNS = [
     "order_item_id", "order_id", "order_date", "ship_date",
     "shipping_days_actual", "shipping_days_scheduled", "ship_mode",
     "delivery_status", "late_delivery_risk", "order_status", "payment_type",
-    "customer_id", "customer_first_name", "customer_last_name", "customer_segment",
-    "customer_city", "customer_state", "customer_street", "customer_zipcode",
+    "customer_id", "customer_code", "customer_segment",
+    "customer_city", "customer_state", "customer_zipcode",
     "customer_country", "store_latitude", "store_longitude",
     "market", "order_region", "order_country", "order_state", "order_city",
     "order_zipcode", "department_id", "department_name", "category_id",
@@ -55,11 +55,26 @@ def prepare_staging_frame(cleaned_df: pd.DataFrame) -> pd.DataFrame:
 
 
 def split_sql_statements(sql_text: str) -> list[str]:
-    """Split a SQL script into individual executable statements, ignoring comments."""
-    cleaned_lines = [
-        line for line in sql_text.splitlines()
-        if not line.strip().startswith("--")
-    ]
+    """Split a SQL script into statements while stripping full-line and inline -- comments."""
+    cleaned_lines: list[str] = []
+    for line in sql_text.splitlines():
+        in_single = False
+        cut = len(line)
+        i = 0
+        while i < len(line):
+            ch = line[i]
+            if ch == "'":
+                if in_single and i + 1 < len(line) and line[i + 1] == "'":
+                    i += 2
+                    continue
+                in_single = not in_single
+            elif not in_single and ch == "-" and i + 1 < len(line) and line[i + 1] == "-":
+                cut = i
+                break
+            i += 1
+        trimmed = line[:cut].rstrip()
+        if trimmed:
+            cleaned_lines.append(trimmed)
     body = "\n".join(cleaned_lines)
     return [stmt.strip() for stmt in body.split(";") if stmt.strip()]
 
@@ -177,15 +192,13 @@ def load_sqlite_warehouse(cleaned_df: pd.DataFrame, db_path: Path = SQLITE_DB_PA
                 FOREIGN KEY (category_id) REFERENCES categories (category_id)
             );
             CREATE TABLE customers (
-                customer_id         INTEGER PRIMARY KEY,
-                customer_first_name TEXT NOT NULL,
-                customer_last_name  TEXT NOT NULL,
-                customer_segment    TEXT NOT NULL,
-                customer_city       TEXT NOT NULL,
-                customer_state      TEXT NOT NULL,
-                customer_country    TEXT NOT NULL,
-                customer_zipcode    TEXT,
-                customer_street     TEXT
+                customer_id      INTEGER PRIMARY KEY,
+                customer_code    TEXT NOT NULL UNIQUE,
+                customer_segment TEXT NOT NULL,
+                customer_city    TEXT NOT NULL,
+                customer_state   TEXT NOT NULL,
+                customer_country TEXT NOT NULL,
+                customer_zipcode TEXT
             );
             CREATE TABLE locations (
                 location_id       INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -252,9 +265,8 @@ def load_sqlite_warehouse(cleaned_df: pd.DataFrame, db_path: Path = SQLITE_DB_PA
             )
             conn.execute(
                 """INSERT OR IGNORE INTO customers
-                   SELECT customer_id, MAX(customer_first_name), MAX(customer_last_name), MAX(customer_segment),
-                          MAX(customer_city), MAX(customer_state), MAX(customer_country), MAX(customer_zipcode),
-                          MAX(customer_street)
+                   SELECT customer_id, MAX(customer_code), MAX(customer_segment),
+                          MAX(customer_city), MAX(customer_state), MAX(customer_country), MAX(customer_zipcode)
                    FROM stg_retail_sales GROUP BY customer_id"""
             )
             conn.execute(
@@ -297,7 +309,7 @@ def load_sqlite_warehouse(cleaned_df: pd.DataFrame, db_path: Path = SQLITE_DB_PA
                 month_num             INTEGER NOT NULL,
                 month_name            TEXT NOT NULL,
                 month_short           TEXT NOT NULL,
-                year_month            TEXT NOT NULL,
+                year_month_label      TEXT NOT NULL,
                 day_of_month          INTEGER NOT NULL,
                 day_of_week_num       INTEGER NOT NULL,
                 day_of_week_name      TEXT NOT NULL,
@@ -307,7 +319,7 @@ def load_sqlite_warehouse(cleaned_df: pd.DataFrame, db_path: Path = SQLITE_DB_PA
             CREATE TABLE dim_customer (
                 customer_key     INTEGER PRIMARY KEY,
                 customer_id      INTEGER NOT NULL UNIQUE,
-                full_name        TEXT NOT NULL,
+                customer_code    TEXT NOT NULL UNIQUE,
                 customer_segment TEXT NOT NULL,
                 customer_city    TEXT NOT NULL,
                 customer_state   TEXT NOT NULL,
@@ -391,7 +403,7 @@ def load_sqlite_warehouse(cleaned_df: pd.DataFrame, db_path: Path = SQLITE_DB_PA
             "month_num": dts.month,
             "month_name": dts.strftime("%B"),
             "month_short": dts.strftime("%b"),
-            "year_month": dts.strftime("%Y-%m"),
+            "year_month_label": dts.strftime("%Y-%m"),
             "day_of_month": dts.day,
             "day_of_week_num": dts.day_of_week + 1,
             "day_of_week_name": dts.strftime("%A"),
@@ -403,7 +415,7 @@ def load_sqlite_warehouse(cleaned_df: pd.DataFrame, db_path: Path = SQLITE_DB_PA
         with conn:
             conn.execute(
                 """INSERT OR IGNORE INTO dim_customer
-                   SELECT customer_id, customer_id, TRIM(customer_first_name || ' ' || customer_last_name),
+                   SELECT customer_id, customer_id, customer_code,
                           customer_segment, customer_city, customer_state, customer_country, customer_zipcode
                    FROM customers"""
             )
@@ -462,14 +474,24 @@ def load_sqlite_warehouse(cleaned_df: pd.DataFrame, db_path: Path = SQLITE_DB_PA
                             shipping_key, is_valid_order"""
             )
 
-        # Reconcile counts & KPIs
-        tables = [
-            "stg_retail_sales", "departments", "categories", "products",
-            "customers", "locations", "orders", "order_items",
-            "dim_date", "dim_customer", "dim_product", "dim_location",
-            "dim_shipping", "fact_sales",
-        ]
-        counts = {t: conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in tables}
+        # Reconcile counts & KPIs using explicit literal SQL (no string interpolation)
+        count_queries = {
+            "stg_retail_sales": "SELECT COUNT(*) FROM stg_retail_sales",
+            "departments": "SELECT COUNT(*) FROM departments",
+            "categories": "SELECT COUNT(*) FROM categories",
+            "products": "SELECT COUNT(*) FROM products",
+            "customers": "SELECT COUNT(*) FROM customers",
+            "locations": "SELECT COUNT(*) FROM locations",
+            "orders": "SELECT COUNT(*) FROM orders",
+            "order_items": "SELECT COUNT(*) FROM order_items",
+            "dim_date": "SELECT COUNT(*) FROM dim_date",
+            "dim_customer": "SELECT COUNT(*) FROM dim_customer",
+            "dim_product": "SELECT COUNT(*) FROM dim_product",
+            "dim_location": "SELECT COUNT(*) FROM dim_location",
+            "dim_shipping": "SELECT COUNT(*) FROM dim_shipping",
+            "fact_sales": "SELECT COUNT(*) FROM fact_sales",
+        }
+        counts = {t: conn.execute(q).fetchone()[0] for t, q in count_queries.items()}
         fk_violations = conn.execute("PRAGMA foreign_key_check").fetchall()
         kpi_sql = conn.execute(
             """SELECT COUNT(*), COUNT(DISTINCT order_id), COUNT(DISTINCT customer_key),

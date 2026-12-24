@@ -7,7 +7,7 @@
 - **Original Source URL / DOI:** [https://data.mendeley.com/datasets/8gx2fvg2k6/5](https://data.mendeley.com/datasets/8gx2fvg2k6/5) (`10.17632/8gx2fvg2k6.5`)
 - **License & Permitted Use:** **CC BY 4.0** — free to copy, redistribute, transform, and analyze for any purpose with attribution.
 - **Records (Raw & Cleaned):** **180,519** order line items (**65,752** distinct orders; **20,652** distinct customers; **118** distinct products)
-- **Columns:** **53** raw → **62** cleaned (10 redundant/masked/empty dropped + quality & outlier flags added) → **93** transformed
+- **Columns:** **53** raw → **60** cleaned (13 redundant/masked/empty/PII-like columns dropped + quality, pseudonym, & outlier flags added) → **91** transformed
 - **Date Range:** `2015-01-01 00:00:00` to `2018-01-31 23:38:00` (`ship_date` extends to `2018-02-06 22:14:00`)
 
 ## Raw-to-Cleaned Column Mapping
@@ -33,12 +33,10 @@
 | Cleaned Column | Raw Column | Type | Nullable | Description & Cleaning Rule |
 | --- | --- | --- | :---: | --- |
 | `customer_id` | `Customer Id` | `Int64` (FK) | No | Unique customer identifier (verified identical to `Order Customer Id`) |
-| `customer_first_name` | `Customer Fname` | `string` | No | Whitespace trimmed; fictionalized/anonymized |
-| `customer_last_name` | `Customer Lname` | `string` | No | 8 missing values filled with `"Unknown"` (no fabricated names) |
+| `customer_code` | *(derived)* | `string` | No | Pseudonymized customer key (`CUST-00001`); replaces synthetic names/streets |
 | `customer_segment` | `Customer Segment` | `string` | No | `Consumer`, `Corporate`, `Home Office` |
 | `customer_city` | `Customer City` | `string` | No | 3 column-shifted rows (`'CA'`) replaced with `"Unknown"` |
 | `customer_state` | `Customer State` | `string` | No | Uppercased; 3 shifted ZIP codes moved to `customer_zipcode` |
-| `customer_street` | `Customer Street` | `string` | Yes | Fictionalized store/customer street string |
 | `customer_zipcode` | `Customer Zipcode` | `string` | Yes | Zero-padded 5-digit string; repaired 3 missing shifted US ZIPs |
 | `customer_country` | `Customer Country` | `string` | No | `'EE. UU.'` standardized to `'United States'`; `'Puerto Rico'` kept |
 | `store_latitude` / `store_longitude` | `Latitude` / `Longitude` | `float64` | Yes | Store geographic coordinates |
@@ -65,10 +63,11 @@
 | `profit` | `Order Profit Per Order` | `float64` | No | Line-item profit/loss USD (33,784 negative rows preserved) |
 | `profit_ratio_reported` | `Order Item Profit Ratio` | `float64` | Yes | Source profit ratio (`profit / net_sales`) |
 
-## Dropped Raw Columns (10 Total)
+## Dropped Raw Columns (13 Total)
 
 - **6 verified exact duplicates:** `Order Customer Id`, `Order Item Cardprod Id`, `Product Category Id`, `Benefit per order`, `Sales per customer`, `Order Item Product Price`.
 - **4 empty, constant, or masked columns:** `Product Description` (100% null), `Customer Email` (`XXXXXXXXX`), `Customer Password` (`XXXXXXXXX`), `Product Status` (constant `0`).
+- **3 synthetic PII-like columns removed for data minimization:** `Customer Fname`, `Customer Lname` (8 nulls in raw), `Customer Street` — replaced with `customer_code` (`CUST-XXXXX`).
 
 ## Key Engineered & Flag Fields
 

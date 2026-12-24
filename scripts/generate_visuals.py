@@ -142,9 +142,9 @@ def generate_all_visuals(
     ax1_r.set_ylabel("Profit (USD)", color=PALETTE["secondary"])
     ax1_r.spines["top"].set_visible(False)
     for bar, v in zip(b1, fy["net_sales"]):
-        ax1.text(bar.get_x() + bar.get_width() / 2, v, f"${v/1e6:.2f}M", ha="center", va="bottom", fontsize=8.5, fontweight="bold")
+        ax1.text(bar.get_x() + bar.get_width() / 2, v + 120000, f"${v/1e6:.2f}M", ha="center", va="bottom", fontsize=7.6, fontweight="bold")
     for bar, v in zip(b2, fy["profit"]):
-        ax1_r.text(bar.get_x() + bar.get_width() / 2, v, f"${v/1e6:.2f}M", ha="center", va="bottom", fontsize=8.5, fontweight="bold")
+        ax1_r.text(bar.get_x() + bar.get_width() / 2, v + 15000, f"${v/1e6:.2f}M", ha="center", va="bottom", fontsize=7.6, fontweight="bold")
     ax1.legend([b1, b2], ["Net Sales", "Profit"], loc="upper left", bbox_to_anchor=(0, 1.0))
 
     bars_aov = ax2.bar(fy["order_year"].astype(str), fy["aov"], color=PALETTE["primary"], width=0.5, alpha=0.9)
@@ -355,20 +355,21 @@ def generate_all_visuals(
     n80 = int((prod_p["cum_pct"] <= 80).sum()) + 1
     pct80 = n80 / len(prod_p) * 100
     fig, ax1 = plt.subplots(figsize=(11.5, 5.6))
-    ax1.bar(prod_p.index[:30], prod_p["net_sales"][:30], color=PALETTE["primary"], alpha=0.85, label="Product Net Sales (Top 30)")
+    ranks = prod_p.index[:30] + 1
+    ax1.bar(ranks, prod_p["net_sales"][:30], color=PALETTE["primary"], alpha=0.85, label="Product Net Sales (Top 30)")
     format_currency_axis(ax1, "y")
     ax1.set_ylabel("Net Sales (USD)", color=PALETTE["primary"])
-    ax1.set_xlabel("Product Rank (sorted by valid net sales)")
+    ax1.set_xlabel("Product Rank (1 = Highest Valid Net Sales)")
     ax2 = ax1.twinx()
-    ax2.plot(prod_p.index[:30], prod_p["cum_pct"][:30], color=PALETTE["accent"], marker="o", markersize=4, linewidth=2.2, label="Cumulative Revenue Share (%)")
+    ax2.plot(ranks, prod_p["cum_pct"][:30], color=PALETTE["accent"], marker="o", markersize=4, linewidth=2.2, label="Cumulative Revenue Share (%)")
     ax2.axhline(80, color=PALETTE["negative"], linestyle="--", linewidth=1.2)
     ax2.set_ylim(0, 105)
     ax2.set_ylabel("Cumulative Revenue Share (%)", color=PALETTE["accent"])
     ax2.spines["top"].set_visible(False)
     ax2.annotate(
         f"80% of total revenue comes from\n{n80} of {len(prod_p)} products ({pct80:.1f}%)",
-        xy=(min(n80 - 1, 28), 80),
-        xytext=(12, 55),
+        xy=(min(n80, 29), 80),
+        xytext=(13, 55),
         arrowprops={"arrowstyle": "->", "color": PALETTE["negative"]},
         fontsize=9.5,
         bbox={"boxstyle": "round,pad=0.35", "facecolor": "#FFF5F5", "edgecolor": PALETTE["negative"]},
@@ -393,6 +394,14 @@ def generate_all_visuals(
     format_currency_axis(ax, "y")
     ax.set_ylabel("Valid Net Sales (USD)")
     ax.set_title("Average Monthly Revenue Seasonality Profile (Full Years 2015–2017)", loc="left")
+    ax.annotate(
+        "Wide Nov–Dec SD reflects\nOct 2017 regime shift in 2017,\nnot weaker holiday demand",
+        xy=(11.3, 680_000),
+        xytext=(7.4, 535_000),
+        arrowprops={"arrowstyle": "->", "color": PALETTE["neutral"], "lw": 1.1},
+        fontsize=8.8,
+        bbox={"boxstyle": "round,pad=0.35", "facecolor": "#F8F9FA", "edgecolor": "#CBD5E1"},
+    )
     ax.legend()
     fig.tight_layout()
     saved.append(save_figure(fig, output_dir / "12_seasonality_monthly_profile.png"))

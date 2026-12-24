@@ -25,15 +25,15 @@ CREATE TABLE IF NOT EXISTS dim_date (
     month_num               INT             NOT NULL,
     month_name              VARCHAR(15)     NOT NULL,
     month_short             CHAR(3)         NOT NULL,
-    year_month              CHAR(7)         NOT NULL,
+    year_month_label        CHAR(7)         NOT NULL,
     day_of_month            INT             NOT NULL,
     day_of_week_num         INT             NOT NULL,   -- 1=Mon .. 7=Sun (ISO-style)
     day_of_week_name        VARCHAR(15)     NOT NULL,
     is_weekend              TINYINT(1)      NOT NULL,
-    is_full_calendar_year   TINYINT(1)      NOT NULL,   -- 1 for 2015-2017; 0 for partial 2018
+    is_full_calendar_year   TINYINT(1)      NOT NULL,   -- 1 for 2015-2017, 0 for partial 2018
     PRIMARY KEY (date_key),
     UNIQUE KEY uq_dim_date_full (full_date),
-    KEY idx_dim_date_ym (year_month),
+    KEY idx_dim_date_ym (year_month_label),
     KEY idx_dim_date_yq (year_quarter)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -41,7 +41,7 @@ CREATE TABLE IF NOT EXISTS dim_date (
 CREATE TABLE IF NOT EXISTS dim_customer (
     customer_key        BIGINT          NOT NULL,
     customer_id         BIGINT          NOT NULL,
-    full_name           VARCHAR(210)    NOT NULL,
+    customer_code       VARCHAR(24)     NOT NULL,
     customer_segment    VARCHAR(40)     NOT NULL,
     customer_city       VARCHAR(100)    NOT NULL,
     customer_state      VARCHAR(40)     NOT NULL,
@@ -49,6 +49,7 @@ CREATE TABLE IF NOT EXISTS dim_customer (
     customer_zipcode    VARCHAR(20)     NULL,
     PRIMARY KEY (customer_key),
     UNIQUE KEY uq_dim_customer_id (customer_id),
+    UNIQUE KEY uq_dim_customer_code (customer_code),
     KEY idx_dim_customer_segment (customer_segment)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -146,7 +147,7 @@ SET @@cte_max_recursion_depth = 5000;
 
 INSERT IGNORE INTO dim_date (
     date_key, full_date, year_num, quarter_num, year_quarter,
-    month_num, month_name, month_short, year_month, day_of_month,
+    month_num, month_name, month_short, year_month_label, day_of_month,
     day_of_week_num, day_of_week_name, is_weekend, is_full_calendar_year
 )
 WITH RECURSIVE bounds AS (
@@ -172,7 +173,7 @@ SELECT
     MONTH(dt) AS month_num,
     MONTHNAME(dt) AS month_name,
     DATE_FORMAT(dt, '%b') AS month_short,
-    DATE_FORMAT(dt, '%Y-%m') AS year_month,
+    DATE_FORMAT(dt, '%Y-%m') AS year_month_label,
     DAY(dt) AS day_of_month,
     WEEKDAY(dt) + 1 AS day_of_week_num,
     DAYNAME(dt) AS day_of_week_name,
@@ -181,13 +182,13 @@ SELECT
 FROM calendar;
 
 INSERT INTO dim_customer (
-    customer_key, customer_id, full_name, customer_segment,
+    customer_key, customer_id, customer_code, customer_segment,
     customer_city, customer_state, customer_country, customer_zipcode
 )
 SELECT
     customer_id,
     customer_id,
-    TRIM(CONCAT(customer_first_name, ' ', customer_last_name)),
+    customer_code,
     customer_segment,
     customer_city,
     customer_state,
@@ -195,7 +196,7 @@ SELECT
     customer_zipcode
 FROM customers
 ON DUPLICATE KEY UPDATE
-    full_name        = VALUES(full_name),
+    customer_code    = VALUES(customer_code),
     customer_segment = VALUES(customer_segment),
     customer_city    = VALUES(customer_city),
     customer_state   = VALUES(customer_state),

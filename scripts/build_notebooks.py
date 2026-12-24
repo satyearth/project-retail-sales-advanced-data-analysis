@@ -64,7 +64,7 @@ print(f"Memory usage: {df.memory_usage(deep=True).sum() / 1e6:.2f} MB")
         md("## 1. Sample Records & Schema Overview"),
         code("""
 pd.set_option("display.max_columns", 25)
-df.head(5)
+df.drop(columns=["Customer Fname", "Customer Lname", "Customer Street"], errors="ignore").head(5)
 """),
         code("""
 schema_summary = pd.DataFrame({
@@ -238,7 +238,7 @@ print("Rationale: High-value gear/technology orders and steep promotional losses
 ### Cleaning Outcome
 - **100% row retention** (`180,519` rows preserved for full financial auditability).
 - Missing cells reduced from **336,209** (4 columns) to **155,679** (`order_zipcode` only — predominantly non-US addresses left honestly nullable).
-- **25,526** whitespace cells trimmed; **3** column-shifted US customer records repaired; **8** missing last names marked `"Unknown"`.
+- **25,526+** whitespace cells trimmed; **3** column-shifted US customer records repaired; **5** masked/synthetic PII-like columns (`Customer Email`, `Customer Password`, `Customer Fname`, `Customer Lname`, `Customer Street`) removed in favor of pseudonymized `customer_code` (`CUST-XXXXX`).
 - Zero invalid dates, zero negative quantities, zero `ship_date < order_date` violations, zero `net_sales - (gross_sales - discount_amount) > $0.02` errors.
 """),
     ]

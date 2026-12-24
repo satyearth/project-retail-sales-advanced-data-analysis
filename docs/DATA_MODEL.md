@@ -7,7 +7,7 @@ This project implements **three progressive data layers** using MySQL 8.0+ DDL (
 ```mermaid
 flowchart LR
     RAW["data/raw/DataCoSupplyChainDataset.csv (180,519 rows x 53 cols)"]
-    CLN["scripts/cleaning.py -> retail_sales_cleaned.csv (180,519 x 62)"]
+    CLN["scripts/cleaning.py -> retail_sales_cleaned.csv (180,519 x 60)"]
     STG["stg_retail_sales (Staging Layer)"]
     NF["3NF Operational Layer (7 tables)"]
     STAR["Analytical Star Schema (5 dims + 1 fact + 2 views)"]

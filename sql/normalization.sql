@@ -51,15 +51,14 @@ CREATE TABLE IF NOT EXISTS products (
 -- 4. Customers (functional dependency verified: 0 conflicts per customer_id)
 CREATE TABLE IF NOT EXISTS customers (
     customer_id         BIGINT          NOT NULL,
-    customer_first_name VARCHAR(100)    NOT NULL,
-    customer_last_name  VARCHAR(100)    NOT NULL,
+    customer_code       VARCHAR(24)     NOT NULL,
     customer_segment    VARCHAR(40)     NOT NULL,
     customer_city       VARCHAR(100)    NOT NULL,
     customer_state      VARCHAR(40)     NOT NULL,
     customer_country    VARCHAR(80)     NOT NULL,
     customer_zipcode    VARCHAR(20)     NULL,
-    customer_street     VARCHAR(200)    NULL,
     PRIMARY KEY (customer_id),
+    UNIQUE KEY uq_customers_code (customer_code),
     KEY idx_customers_segment (customer_segment),
     KEY idx_customers_state (customer_state)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -166,30 +165,26 @@ ON DUPLICATE KEY UPDATE
     product_image_url = VALUES(product_image_url);
 
 INSERT INTO customers (
-    customer_id, customer_first_name, customer_last_name, customer_segment,
-    customer_city, customer_state, customer_country, customer_zipcode, customer_street
+    customer_id, customer_code, customer_segment,
+    customer_city, customer_state, customer_country, customer_zipcode
 )
 SELECT
     customer_id,
-    MAX(customer_first_name),
-    MAX(customer_last_name),
+    MAX(customer_code),
     MAX(customer_segment),
     MAX(customer_city),
     MAX(customer_state),
     MAX(customer_country),
-    MAX(customer_zipcode),
-    MAX(customer_street)
+    MAX(customer_zipcode)
 FROM stg_retail_sales
 GROUP BY customer_id
 ON DUPLICATE KEY UPDATE
-    customer_first_name = VALUES(customer_first_name),
-    customer_last_name  = VALUES(customer_last_name),
+    customer_code       = VALUES(customer_code),
     customer_segment    = VALUES(customer_segment),
     customer_city       = VALUES(customer_city),
     customer_state      = VALUES(customer_state),
     customer_country    = VALUES(customer_country),
-    customer_zipcode    = VALUES(customer_zipcode),
-    customer_street     = VALUES(customer_street);
+    customer_zipcode    = VALUES(customer_zipcode);
 
 INSERT IGNORE INTO locations (
     market, order_region, order_country, order_state, order_city, order_zipcode, order_zipcode_key

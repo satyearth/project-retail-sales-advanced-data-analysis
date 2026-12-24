@@ -28,7 +28,7 @@ ADDCOLUMNS(
     "month_num",             MONTH( [Date] ),
     "month_name",            FORMAT( [Date], "MMMM" ),
     "month_short",           FORMAT( [Date], "MMM" ),
-    "year_month",            FORMAT( [Date], "YYYY-MM" ),
+    "year_month_label",            FORMAT( [Date], "YYYY-MM" ),
     "day_of_week_num",       WEEKDAY( [Date], 2 ),
     "day_of_week_name",      FORMAT( [Date], "dddd" ),
     "is_weekend",            IF( WEEKDAY( [Date], 2 ) IN { 6, 7 }, 1, 0 ),

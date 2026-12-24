@@ -27,7 +27,7 @@ jobs:
           pip install -r requirements.txt
 
       - name: Run unit tests (no live database required)
-        run: pytest tests/ -m "not integration" -v
+        run: python -m pytest tests/ -m "not integration" -v
 
       - name: Run pipeline smoke & SQL static validation
         run: |
@@ -35,7 +35,7 @@ jobs:
           python -m scripts.cleaning
           python -m scripts.transformation
           python -m scripts.etl --target sqlite --validate-sql
-          pytest tests/ -m "integration" -v
+          python -m pytest tests/ -m "integration" -v
 
       - name: Validate notebook JSON structure and syntax
         run: |

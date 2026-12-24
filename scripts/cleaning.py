@@ -10,7 +10,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from scripts.config import CLEANED_CSV_PATH, PROCESSED_DATA_DIR, QUALITY_REPORT_JSON, RAW_CSV_PATH
+from scripts.config import CLEANED_CSV_PATH, PROCESSED_DATA_DIR, PROJECT_ROOT, QUALITY_REPORT_JSON, RAW_CSV_PATH
 
 # Canonical snake_case mapping for retained analytical columns
 COLUMN_RENAME_MAP = {
@@ -26,12 +26,9 @@ COLUMN_RENAME_MAP = {
     "Order Status": "order_status",
     "Type": "payment_type",
     "Customer Id": "customer_id",
-    "Customer Fname": "customer_first_name",
-    "Customer Lname": "customer_last_name",
     "Customer Segment": "customer_segment",
     "Customer City": "customer_city",
     "Customer State": "customer_state",
-    "Customer Street": "customer_street",
     "Customer Zipcode": "customer_zipcode",
     "Customer Country": "customer_country",
     "Latitude": "store_latitude",
@@ -74,6 +71,9 @@ DROP_CONSTANT_OR_EMPTY_COLUMNS = [
     "Customer Email",       # Constant masked 'XXXXXXXXX'
     "Customer Password",    # Constant masked 'XXXXXXXXX'
     "Product Status",       # Constant 0 (in stock)
+    "Customer Fname",       # Removed for data minimization (synthetic name)
+    "Customer Lname",       # Removed for data minimization (synthetic name; 8 nulls in raw)
+    "Customer Street",      # Removed for data minimization (synthetic street address)
 ]
 
 CUSTOMER_COUNTRY_NORMALIZATION = {
@@ -317,13 +317,15 @@ def clean_retail_data(raw_df: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, Any
         df["is_order_zipcode_missing"] = df["order_zipcode"].isna()
         audit["modifications"]["order_zipcode_missing_count"] = int(df["is_order_zipcode_missing"].sum())
 
-    # 12. Handle missing customer_last_name cleanly without fabricating names
-    if "customer_last_name" in df.columns:
-        missing_lname = int(df["customer_last_name"].isna().sum())
-        df["customer_last_name"] = df["customer_last_name"].fillna("Unknown")
-        audit["modifications"]["missing_customer_last_name_filled"] = missing_lname
-    if "customer_first_name" in df.columns:
-        df["customer_first_name"] = df["customer_first_name"].fillna("Unknown")
+    # 12. Create anonymized customer pseudonym key (no personal names/streets retained)
+    if "customer_id" in df.columns:
+        df["customer_code"] = "CUST-" + df["customer_id"].astype("string").str.zfill(5)
+    audit["modifications"]["pii_like_columns_minimized"] = [
+        "Customer Email", "Customer Password", "Customer Fname", "Customer Lname", "Customer Street"
+    ]
+    audit["modifications"]["raw_missing_customer_last_name_count"] = (
+        int(raw_df["Customer Lname"].isna().sum()) if "Customer Lname" in raw_df.columns else 0
+    )
 
     # 13. Standardize category/status casing carefully (preserving proper nouns)
     if "order_status" in df.columns:
@@ -425,10 +427,14 @@ def run_cleaning(
     cleaned_df, audit = clean_retail_data(raw_df)
     cleaned_df.to_csv(output_path, index=False, encoding="utf-8")
     report_path.write_text(json.dumps(audit, indent=2, default=str), encoding="utf-8")
+    try:
+        display_out = output_path.resolve().relative_to(PROJECT_ROOT.resolve()).as_posix()
+    except ValueError:
+        display_out = output_path.name
     print(
         f"Cleaned {audit['before']['row_count']:,} -> {audit['after']['row_count']:,} rows "
         f"({audit['before']['column_count']} -> {audit['after']['column_count']} columns). "
-        f"Saved to {output_path}"
+        f"Saved to {display_out}"
     )
     return cleaned_df, audit
 
