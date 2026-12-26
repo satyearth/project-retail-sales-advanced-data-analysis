@@ -1,16 +1,26 @@
-# Retail sales analysis
+# Retail Sales — Advanced Data Analysis
 
 Retail orders rose 4.8% in 2017, yet net sales fell 4.3%. This project examines how basket size, product mix, discounts and shipping varied across five markets.
 
 [Executive summary](reports/EXECUTIVE_SUMMARY.md) · [Business findings](docs/BUSINESS_INSIGHTS.md) · [Excel workbook](excel/Retail_Sales_Analytics.xlsx)
 
-## Dataset and analysis
+## Dataset
 
 Fabián Constante, Fernando Silva and António Pereira published [DataCo Smart Supply Chain, version 5](https://data.mendeley.com/datasets/8gx2fvg2k6/5) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It covers 180,519 line items across 65,752 orders from January 2015 through January 2018.
 
-Python 3.12, pandas and NumPy prepare the data. MySQL 8 stores the operational and reporting tables, with SQLite for local checks. Seven notebooks use SciPy and statsmodels to study profitability, retention, product pairs and forecast accuracy. Matplotlib, Seaborn, Plotly and Excel present the results.
+## Tools & Technologies
 
-## Key findings
+Python 3.12, pandas, NumPy, SciPy, statsmodels, MySQL 8, SQLite, Matplotlib, Seaborn, Plotly, Excel and Jupyter.
+
+## Analysis
+
+- Data profiling, cleaning, transformation and database modeling.
+- Exploratory analysis and 72 SQL queries covering sales, products, customers and shipping.
+- Statistical analysis of profitability and discount patterns.
+- RFM segmentation, retention, product pairs and forecast evaluation.
+- Excel dashboard and 52 unexecuted DAX reference measures.
+
+## Key Findings
 
 Excluding canceled orders and those flagged for suspected fraud leaves 62,897 orders from 20,261 customers. The excluded orders total $1,409,737.30 in recorded sales.
 
@@ -26,7 +36,7 @@ Excluding canceled orders and those flagged for suspected fraud leaves 62,897 or
 - Eight of 118 products accounted for 84.73% of net sales.
 - Loss rates ranged from 18.27% to 19.02% across discount bands. The data lacks unit and freight costs, so it cannot explain why these items lost money.
 
-## Selected visuals
+## Visualizations
 
 ![Monthly net sales and profit from January 2015 to January 2018](visuals/01_monthly_sales_profit_trend.png)
 
@@ -34,7 +44,7 @@ Excluding canceled orders and those flagged for suspected fraud leaves 62,897 or
 | --- | --- |
 | ![Change in basket size in October 2017](visuals/16_basket_regime_shift.png) | ![Scheduled and actual shipping days by service](visuals/07_shipping_sla_late_delivery.png) |
 
-## Project structure
+## Project Structure
 
 | Folder | Contents |
 | --- | --- |
@@ -44,9 +54,8 @@ Excluding canceled orders and those flagged for suspected fraud leaves 62,897 or
 | [notebooks](notebooks/) | Seven executed notebooks, from data checks to forecasting |
 | [excel](excel/) and [visuals](visuals/) | Workbook, 16 charts and three interactive HTML files |
 | [docs](docs/) and [reports](reports/) | Technical guides, findings and recommendations |
-| [tests](tests/) | Unit and integration tests run by [GitHub Actions](.github/workflows/ci.yml) |
 
-## Local setup
+## Getting Started
 
 Use Python 3.12. The local checks use SQLite and need no database server.
 
@@ -64,7 +73,6 @@ python -m scripts.download_data --ensure-raw
 python -m scripts.cleaning
 python -m scripts.transformation
 python -m scripts.etl --target sqlite --validate-sql
-python -m pytest tests/ -v
 ```
 
 ## Documentation
