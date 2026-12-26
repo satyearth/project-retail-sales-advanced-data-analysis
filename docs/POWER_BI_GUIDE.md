@@ -1,18 +1,25 @@
-# Power BI Implementation Guide (Reference Blueprint)
+# Power BI model guide
 
-> **Scope Notice:** Per project scope rules, **no `.pbix` or `.pbip` files are included** in this repository. This guide documents how an analyst can load the star schema (`sql/star_schema.sql`) and apply the 52 reference measures from [`docs/DAX_MEASURES.md`](./DAX_MEASURES.md) inside Power BI Desktop.
+The [52 DAX measures](DAX_MEASURES.md) are unexecuted references. This repository contains no Power BI dashboard.
 
-## 1. Data Loading Strategy
+## Connect the tables
 
-Connect Power BI Desktop to either:
-- **MySQL 8.0+:** `Get Data -> MySQL database` using local credentials configured outside the repo (import `dim_date`, `dim_customer`, `dim_product`, `dim_location`, `dim_shipping`, `fact_sales`).
-- **CSV / SQLite Alternative:** Load `data/processed/retail_sales_transformed.csv` or the SQLite star schema via ODBC, shaping into the same 5 dimensions + 1 fact table.
+Import `fact_sales` and the five dimensions from [MySQL](DATA_MODEL.md#mysql-setup) or connect to the SQLite mirror through ODBC. A transformed CSV needs reshaping to match the [star schema](../sql/star_schema.sql).
 
-Disable **Auto Date/Time** under `File -> Options -> Data Load` to avoid hidden duplicate calendar tables bloating memory.
+Use one-to-many relationships with filters flowing from each dimension to `fact_sales`.
 
-## 2. Creating & Marking the Date Table
+| Dimension | Fact column | Active |
+| --- | --- | --- |
+| `dim_date[date_key]` | `order_date_key` | Yes |
+| `dim_date[date_key]` | `ship_date_key` | No. M20 activates it with `USERELATIONSHIP` |
+| `dim_customer[customer_key]` | `customer_key` | Yes |
+| `dim_product[product_key]` | `product_key` | Yes |
+| `dim_location[location_key]` | `location_key` | Yes |
+| `dim_shipping[shipping_key]` | `shipping_key` | Yes |
 
-If importing `dim_date` from SQL, skip DAX table creation. Otherwise, create a calculated Date table:
+## Calendar
+
+Turn off Auto date/time. Import `dim_date` or use the calculated table below and rename `Date` to `full_date`. Mark `dim_date` as the date table using `full_date`. Sort `month_name` and `month_short` by `month_num`, and `day_of_week_name` by `day_of_week_num`.
 
 ```dax
 dim_date =
@@ -36,46 +43,8 @@ ADDCOLUMNS(
 )
 ```
 
-1. Rename `[Date]` to `[full_date]`.
-2. Right-click `dim_date` -> **Mark as date table** -> select `full_date`.
-3. Set **Sort by column**:
-   - `month_name` sorted by `month_num`
-   - `month_short` sorted by `month_num`
-   - `day_of_week_name` sorted by `day_of_week_num`
+## Check the results
 
-## 3. Model Relationships (Star Schema)
-
-Configure **single-direction, one-to-many (`1:*`)** relationships radiating from dimensions into `fact_sales`:
-
-| From (1-side) | To (*-side) | Active? | Cross-Filter Direction |
-| --- | --- | :---: | --- |
-| `dim_date[date_key]` | `fact_sales[order_date_key]` | **Yes** | Single |
-| `dim_date[date_key]` | `fact_sales[ship_date_key]` | No (used via `USERELATIONSHIP`) | Single |
-| `dim_customer[customer_key]` | `fact_sales[customer_key]` | **Yes** | Single |
-| `dim_product[product_key]` | `fact_sales[product_key]` | **Yes** | Single |
-| `dim_location[location_key]` | `fact_sales[location_key]` | **Yes** | Single |
-| `dim_shipping[shipping_key]` | `fact_sales[shipping_key]` | **Yes** | Single |
-
-> Avoid bi-directional cross-filtering unless solving a specific audited many-to-many scenario; single-direction star schemas prevent ambiguous filter propagation.
-
-## 4. Recommended Report Pages
-
-1. **Executive Overview:** KPI cards (`Total Sales`, `Total Profit`, `Profit Margin %`, `Total Orders`, `Average Order Value`, `Late Delivery Risk %`), Year slicer (annotating partial 2018), monthly revenue trend with `Rolling 3M Monthly Avg`, Market bar chart.
-2. **Product & Discount Profitability:** Matrix by `department_name` -> `category_full_label` (prevents merging Electronics IDs 13 & 37!), Pareto 80/20 curve, discount band vs. `Loss Item Rate %`.
-3. **Customers, RFM & Retention:** Customer segment comparison, repeat vs. new customer stacked trend, RFM scatter/summary, annual retention card.
-4. **Global Logistics & Risk:** Shipping mode SLA gap, `Market × Ship Mode` late delivery heatmap, `Excluded Revenue Rate %` (Canceled & Suspected Fraud) by country/payment type.
-
-## 5. Display Folder Organization
-
-Store all 52 measures in a dedicated empty table named `_Measures` organized into folders:
-- `01 Core KPIs` (M01–M12)
-- `02 Intermediate & Diagnostics` (M13–M24)
-- `03 Time Intelligence` (M25–M36)
-- `04 Ranking, Pareto & Retention` (M37–M52)
-
-## 6. Model Hygiene & Known Caveats
-
-- Hide surrogate key columns (`*_key`) and `is_valid_order` from Report View; use semantic labels and measures.
-- Explicitly annotate **October 2017** on all trend charts so stakeholders do not misread the 3.0 → 1.0 items/order shift as organic churn.
-- Exclude `2018` (`is_full_calendar_year = 0`) on annual YoY comparison visuals.
-- All DAX formulas in `docs/DAX_MEASURES.md` are **reference definitions** and should be validated against `sql/validation.sql` KPI totals immediately upon importing into Power BI Desktop.
+- Compare sales, profit and distinct orders with Q43 in [analytics.sql](../sql/analytics.sql) and the [verification totals](VERIFICATION.md). Check M35, M38, M46 and M49 against monthly, category and customer detail before relying on them.
+- Use `category_full_label` for products. Mark October 2017 on trends and restrict annual comparisons to `is_full_calendar_year = 1`.
+- Measures respond to report filters. Calculated columns and tables update on refresh. Keep row classifications in the source when available.

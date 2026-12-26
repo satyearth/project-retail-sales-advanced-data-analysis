@@ -1,8 +1,6 @@
-# Database Architecture & Data Model Documentation
+# Database model
 
-This project implements **three progressive data layers** using MySQL 8.0+ DDL ([`sql/schema.sql`](../sql/schema.sql), [`sql/normalization.sql`](../sql/normalization.sql), [`sql/star_schema.sql`](../sql/star_schema.sql)) plus a matching SQLite verification engine inside [`scripts/etl.py`](../scripts/etl.py).
-
-## 1. Layered ETL Architecture
+The [loader](../scripts/etl.py) reads the cleaned CSV into staging. Seven normalized tables store orders and their related records. The star schema joins each sales line to five dimensions for analysis. SQLite mirrors the model for local checks.
 
 ```mermaid
 flowchart LR
@@ -16,13 +14,9 @@ flowchart LR
     RAW --> CLN --> STG --> NF --> STAR --> VAL
 ```
 
-## 2. Explicit Fact-Table Grain
+## Operational tables
 
-- **`fact_sales` grain:** **1 row per `order_item_id`** (individual order line item).
-- **`orders` grain:** **1 row per `order_id`** (65,752 distinct orders; 1–5 items per order pre-Oct 2017, 1 item/order post-Oct 2017).
-- **Critical implication:** Never assume `order_id` is unique inside `fact_sales` or `stg_retail_sales`. True order counts require `COUNT(DISTINCT order_id)` and true AOV requires `SUM(net_sales) / COUNT(DISTINCT order_id)`.
-
-## 3. Normalized 3NF Operational Schema
+The [normalized schema](../sql/normalization.sql) stores each order once in `orders`. An order has one to five lines in `order_items`. The diagram shows the keys and selected attributes.
 
 ```mermaid
 erDiagram
@@ -86,14 +80,14 @@ erDiagram
     }
 ```
 
-### Verified Functional Dependencies & Design Decisions
+- `UNIQUE(department_id, category_name)` keeps the two Electronics categories separate. Footwear (13) has 1,127 source lines and Outdoors (37) has 2,029.
+- `order_zipcode_key` uses `COALESCE(order_zipcode, '')` so missing ZIP codes cannot create duplicate locations during reloads.
+- Checks found one segment and address profile per customer ID and one category, department and price per product ID. Customer records use `customer_code`.
+- MySQL stores money as `DECIMAL(14,4)` or `DECIMAL(12,4)`. See the [rounding differences](VERIFICATION.md).
 
-1. **Duplicate Category Name Disambiguation:** `category_id = 13` (`Footwear / Electronics`, 1,127 rows) and `category_id = 37` (`Outdoors / Electronics`, 2,029 rows) share the name `"Electronics"`. Uniqueness is enforced as `UNIQUE(department_id, category_name)` rather than on `category_name` alone.
-2. **NULL-Safe Composite Unique Key in `locations`:** Because `order_zipcode` is NULL for 86.2% of records (non-US orders), MySQL `UNIQUE` indexes would treat multiple NULLs as distinct. A non-null helper column `order_zipcode_key` (`COALESCE(order_zipcode, '')`) prevents duplicate location rows during repeatable ETL loads.
-3. **Exact Monetary Types:** MySQL DDL uses `DECIMAL(14, 4)` and `DECIMAL(12, 4)` for sales, discounts, prices, and profit — never binary `FLOAT`/`DOUBLE`.
-4. **Verified 0-Conflict Master Attributes:** Each `customer_id` maps uniquely to one segment/city/state/country/name; each `product_id` maps uniquely to one category, department, and unit price.
+## Reporting tables
 
-## 4. Analytical Star Schema
+The [star schema](../sql/star_schema.sql) stores one row per `order_item_id`. Both dates reference the same calendar. Active and inactive describe the [Power BI relationships](POWER_BI_GUIDE.md).
 
 ```mermaid
 erDiagram
@@ -105,7 +99,7 @@ erDiagram
     dim_shipping ||--o{ fact_sales : shipping_key
 ```
 
-| Table | Role | Row Count (Reconciled) | Primary Key |
+| Table | Role | Rows | Primary Key |
 | --- | --- | ---: | --- |
 | `stg_retail_sales` | Staging | 180,519 | `order_item_id` |
 | `departments` | 3NF Master | 11 | `department_id` |
@@ -119,30 +113,13 @@ erDiagram
 | `dim_customer` | Dimension | 20,652 | `customer_key` |
 | `dim_product` | Dimension | 118 | `product_key` |
 | `dim_location` | Dimension | 3,800 | `location_key` |
-| `dim_shipping` | Junk/Conformed Dim | 64 | `shipping_key` |
+| `dim_shipping` | Shipping attributes | 64 | `shipping_key` |
 | `fact_sales` | Fact | 180,519 | `order_item_id` |
 
-### Analytical Views
-- **`vw_valid_sales`:** Filters `fact_sales` to `is_valid_order = 1` (172,765 line items, 62,897 distinct valid orders).
-- **`vw_order_summary`:** Pre-aggregates `fact_sales` to 1 row per `order_id` for safe order-level AOV and basket analysis.
+`vw_valid_sales` keeps 172,765 lines with `is_valid_order = 1`. Count distinct `order_id` values to get 62,897 orders. `vw_order_summary` groups lines by order across all statuses. Apply the same validity filter before averaging `order_net_sales`.
 
-## 5. MySQL 8.0+ Setup & Verification Commands
+## MySQL setup
 
-Copy `.env.example` to `.env` with your local credentials (never commit `.env`), then execute:
+Complete the [local setup](../README.md#local-setup) through cleaning. Copy [`.env.example`](../.env.example) to `.env`, set local credentials and keep `DB_NAME=retail_sales_analytics`. Keep `.env` private.
 
-```bash
-python -m scripts.download_data --ensure-raw
-python -m scripts.cleaning
-python -m scripts.transformation
-python -m scripts.etl --target mysql --validate-sql
-```
-
-Or run manually in MySQL CLI:
-
-```bash
-mysql -u "$DB_USER" -p < sql/schema.sql
-# Load stg_retail_sales via scripts/etl.py (preferred) or LOAD DATA LOCAL INFILE
-mysql -u "$DB_USER" -p retail_sales_analytics < sql/normalization.sql
-mysql -u "$DB_USER" -p retail_sales_analytics < sql/star_schema.sql
-mysql -u "$DB_USER" -p retail_sales_analytics < sql/validation.sql
-```
+Run `python -m scripts.etl --target mysql --validate-sql` with MySQL 8.0 or later. The loader runs [schema.sql](../sql/schema.sql), which recreates staging, then loads the operational and reporting tables. The flag checks SQL files statically. Run [validation.sql](../sql/validation.sql) separately in MySQL before following the [SQL guide](SQL_GUIDE.md).
