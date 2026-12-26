@@ -17,8 +17,7 @@ python-dotenv>=1.0.1,<2.0.0
 # Excel reporting
 openpyxl>=3.1.5,<4.0.0
 
-# Notebooks and testing
+# Notebooks
 nbformat>=5.10.0,<6.0.0
 nbconvert>=7.16.0,<8.0.0
 ipykernel>=6.29.0,<8.0.0
-pytest>=8.2.0,<10.0.0
